@@ -25,8 +25,10 @@ class get_audio{
   }
 
   startRecording(){
+    if (this.context.state === 'suspended') {
+      this.context.resume();
+    }
     var frame_number = 1;
-
     this.record_interval = setInterval( () => {
         const array = new Uint8Array(this.analyser.frequencyBinCount);
         this.analyser.getByteFrequencyData(array);
@@ -49,7 +51,7 @@ class get_audio{
     //only send back the frames in which there was sound.
     this.recording_data.forEach(rec => {
       //add all frequencies to check if anything was recorded
-      const freq_total = rec.frequency.reduce((total,f) => total + f);
+      const freq_total = rec.frequency.reduce((total,f) => total + f, 0);
 
       //if something was recorded, push it to the results.
       if(freq_total !== 0) { returned_data.push(rec) }
@@ -57,14 +59,16 @@ class get_audio{
 
     this.recording_data = []; //reset the data holder
 
+    if(returned_data.length === 0) return;
+
     return this.full_data ?
       returned_data :
       this.average_freqs(returned_data); //give the user the data they desire.
   }
 
   average_freqs(data){
+    if(data.length === 0) return [];
     const totals = new Array(data[0].frequency.length).fill(0);
-
     data.forEach( frame => {
       const freq_vals = frame.frequency;
 
@@ -105,7 +109,7 @@ record_button.on('click', function(){
     //otherwise kill the recording and send to shiny
     const recording_results = recorder.finishRecording();
 
-    if(is_shiny_app){
+    if(is_shiny_app && recording_results){
       Shiny.onInputChange(
         shiny_message_loc,
         recording_results
